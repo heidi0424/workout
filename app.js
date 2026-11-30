@@ -329,8 +329,9 @@
         const copy = copies.get(item.date);
         const plan = rows[index].slice(0, 14).concat(Array(14).fill(""));
         plan[0] = copy.date;
-        if (item.rowType === "sport" || item.rowType === "cardio" || item.rowType === "custom") plan[11] = "";
-        if (item.rowType === "custom") {
+        const isBlankCustom = item.rowType === "custom" && !String(item.name || "").trim();
+        if (item.rowType === "sport" || item.rowType === "cardio" || isBlankCustom) plan[11] = "";
+        if (isBlankCustom) {
           plan[4] = "";
           plan[5] = "總重 (含槓/機重)";
           plan[6] = 0;
