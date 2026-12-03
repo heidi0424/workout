@@ -7,6 +7,7 @@
     const PRIVATE_PHOTO_API = "/api/photos";
     const localPhotoPattern = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
     const SYNC_VERSION = "workout-auto-sync-v1";
+    const CUSTOM_SLOT_COUNT = 5;
     const LEGACY_KEYS_ITEMS = ["workout_tracker_dynamic_items_v2", "workout_tracker_dynamic_items_v1", "workout_tracker_20261116_v7_items"];
     const LEGACY_KEYS_MACHINES = ["workout_tracker_20261116_v7_machines"];
 
@@ -338,6 +339,20 @@
         }
         copy.rows.push(plan);
       });
+      for (const copy of copies.values()) {
+        if (!copy.rows.length) continue;
+        for (let number = 1; number <= CUSTOM_SLOT_COUNT; number++) {
+          const phase = "自訂加練 / 替代 " + number;
+          const slotNumber = row => String(row[3] || "").trim().match(/^自訂加練\s*\/\s*替代\s*(\d+)$/)?.[1];
+          if (copy.rows.some(row => Number(slotNumber(row)) === number)) continue;
+          const row = Array(28).fill("");
+          [row[0], row[1], row[2], row[3], row[5], row[6], row[9]] =
+            [copy.date, copy.rows[0][1], copy.rows[0][2], phase, "總重 (含槓/機重)", 0, "-"];
+          const nextSlot = copy.rows.findIndex(row => Number(slotNumber(row)) > number);
+          const lastSlot = copy.rows.reduce((last, row, index) => slotNumber(row) ? index : last, -1);
+          copy.rows.splice(nextSlot >= 0 ? nextSlot : lastSlot >= 0 ? lastSlot + 1 : copy.rows.length, 0, row);
+        }
+      }
       return [...copies.values()].filter(copy => copy.rows.length > 0);
     }
 
