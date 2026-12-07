@@ -76,6 +76,7 @@
     function classifyRowType(phaseStr, basisStr) {
       const p = String(phaseStr || "").trim();
       const b = String(basisStr || "").trim();
+      if (p === "每日運動狀態") return "day-status";
       if (p.includes("午間散步") || b.includes("步行紀錄")) return "walk";
       if (p.includes("專項有氧") || p.includes("有氧活動") || b.includes("有氧紀錄")) return "cardio";
       if (p.includes("COROS") || b.includes("COROS")) return "sport";
@@ -109,7 +110,7 @@
     function getAllDaysMeta() {
       const seen = new Map();
       items.forEach(it => {
-        if (!it.date) return;
+        if (!/^\d{4}\/\d{2}\/\d{2}$/.test(it.date)) return;
         if (!seen.has(it.date)) {
           seen.set(it.date, {
             date: it.date,
@@ -174,7 +175,7 @@
       const loaded = [];
       sheetRows.forEach((r, idx) => {
         const dateStr = normalizeSheetDate(r[0]);
-        if (!dateStr) return;
+        if (!/^\d{4}\/\d{2}\/\d{2}$/.test(dateStr)) return;
         const weekday = String(r[1] || "").trim();
         const module = String(r[2] || "").trim();
         const phase = String(r[3] || "").trim();
@@ -324,7 +325,7 @@
         const date = nextWeekDate(day.date);
         if (date && !occupied.has(date) && !pendingEdits.copiedDays[date]) copies.set(day.date, { date, rows: [] });
       }
-      const sourceItems = items.filter(item => copies.has(item.date));
+      const sourceItems = items.filter(item => copies.has(item.date) && item.phase !== "每日運動狀態");
       const rows = build28ColRows(sourceItems).slice(1);
       sourceItems.forEach((item, index) => {
         const copy = copies.get(item.date);
@@ -713,7 +714,7 @@
     }
 
     function getDayStats(dateStr) {
-      const dayItems = items.filter(x => x.date === dateStr);
+      const dayItems = items.filter(x => x.date === dateStr && x.rowType !== "day-status");
       let validCount = 0;
       let doneCount = 0;
       let totalVol = 0;
@@ -855,7 +856,7 @@
           <div class="day-pill ${active} ${isToday}" data-date="${d.date}">
             <span class="wk">${d.weekday}${d.date === todayStr ? "・今" : ""}</span>
             <span class="dt">${d.date.slice(5)}</span>
-            <span class="tag">${d.shortTag} ${st.doneCount}/${st.validCount}</span>
+            <span class="tag">${getDayMode(d.date) === "休息" ? "休息日" : `${d.shortTag} ${st.doneCount}/${st.validCount}`}</span>
           </div>
         `;
       }).join("");
@@ -897,7 +898,7 @@
       box.innerHTML = `
         <div class="day-module-title">
           <span>${meta.date}（${meta.weekday}）${meta.module}</span>
-          <span class="completion-pill">完成度 ${st.doneCount} / ${st.validCount}（${st.rate}%）</span>
+          <span class="completion-pill">${getDayMode(meta.date) === "休息" ? "休息日・清單已保留" : `完成度 ${st.doneCount} / ${st.validCount}（${st.rate}%）`}</span>
         </div>
         <div class="track-mini-grid">
           <div class="mini-box walk">
@@ -993,9 +994,44 @@
       `;
     }
 
+    function getDayMode(date) {
+      const state = items.find(it => it.date === date && it.phase === "每日運動狀態");
+      if (state) return state.name === "休息" ? "休息" : "有運動";
+      return items.some(it => it.date === date && /值班休息|休息與主動恢復/.test(it.module)) ? "休息" : "有運動";
+    }
+
+    function renderDayActivityControl() {
+      const box = document.getElementById("dayActivityControl");
+      if (!selectedDate) { box.innerHTML = ""; return; }
+      const resting = getDayMode(selectedDate) === "休息";
+      box.classList.toggle("is-resting", resting);
+      box.innerHTML = `<div><strong>${selectedDate === getTodayDateStr() ? "今天" : selectedDate.slice(5)}是否有運動</strong><p>${resting ? "今天休息，清單保留，紀錄不會清除。" : "依今天的體力安排，也可以選擇休息。"}</p></div><div class="activity-options" role="group" aria-label="當日運動狀態"><button type="button" data-mode="有運動" aria-pressed="${!resting}">有運動</button><button type="button" data-mode="休息" aria-pressed="${resting}">休息</button></div>`;
+      box.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
+        if (getDayMode(selectedDate) === button.dataset.mode) return;
+        let state = items.find(it => it.date === selectedDate && it.phase === "每日運動狀態");
+        const previous = state ? build28ColRows([state])[1] : [];
+        if (!state) {
+          const meta = getAllDaysMeta().find(day => day.date === selectedDate);
+          const row = Array(28).fill("");
+          [row[0], row[1], row[2], row[3], row[4], row[5]] = [selectedDate, meta.weekday, meta.module, "每日運動狀態", button.dataset.mode, "時間 / 距離"];
+          state = parseSheetScheduleRows([row])[0];
+          state.id = "day-status-" + selectedDate;
+          items.push(state);
+        }
+        state.name = button.dataset.mode;
+        queueWorkoutEdit(state, previous);
+        saveState();
+        renderScheduleView();
+      }));
+      const list = document.getElementById("scheduleContainer");
+      list.classList.toggle("is-resting", resting);
+      list.inert = resting;
+    }
+
     function renderScheduleView() {
       renderDayStrip();
       renderDaySummary();
+      renderDayActivityControl();
 
       const container = document.getElementById("scheduleContainer");
       if (!selectedDate) {

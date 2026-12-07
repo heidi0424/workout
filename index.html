@@ -992,6 +992,15 @@
       box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
       display: none;
     }
+    .day-activity-control { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px; margin:0 0 18px; border:1px solid #dce4ed; border-radius:16px; background:#fff; }
+    .day-activity-control strong { font-size:1.05rem; color:#1e293b; }
+    .day-activity-control p { margin:6px 0 0; color:#64748b; font-size:.85rem; line-height:1.5; }
+    .activity-options { display:flex; gap:4px; padding:4px; background:#f1f5f9; border-radius:12px; flex-shrink:0; }
+    .activity-options button { border:0; border-radius:9px; padding:10px 18px; background:transparent; color:#64748b; font:inherit; cursor:pointer; }
+    .activity-options button[aria-pressed="true"] { background:#0f766e; color:#fff; box-shadow:0 1px 3px #0001; }
+    .day-activity-control.is-resting .activity-options button[aria-pressed="true"] { background:#475569; }
+    #scheduleContainer.is-resting { opacity:.42; filter:grayscale(1); }
+    @media(max-width:520px) { .day-activity-control { align-items:flex-start; flex-direction:column; } .activity-options { width:100%; } .activity-options button { flex:1; } }
   </style>
 </head>
 <body>
@@ -1015,6 +1024,7 @@
     <section id="tab-schedule" class="tab-panel active">
       <div class="week-switcher" id="weekSwitcherBar"></div>
       <div class="day-strip" id="dayStrip"></div>
+      <div class="day-activity-control" id="dayActivityControl"></div>
       <div class="day-summary-card" id="daySummaryCard"></div>
       <div id="scheduleContainer"></div>
     </section>
