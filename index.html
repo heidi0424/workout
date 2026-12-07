@@ -1001,6 +1001,10 @@
     .day-activity-control.is-resting .activity-options button[aria-pressed="true"] { background:#475569; }
     #scheduleContainer.is-resting { opacity:.42; filter:grayscale(1); }
     @media(max-width:520px) { .day-activity-control { align-items:flex-start; flex-direction:column; } .activity-options { width:100%; } .activity-options button { flex:1; } }
+    .custom-mode-options { display:flex; gap:4px; padding:4px; margin:12px 0; border-radius:12px; background:#f1f5f9; }
+    .custom-mode-options button { flex:1; padding:10px 8px; border:0; border-radius:9px; background:transparent; color:#64748b; font:inherit; font-size:.85rem; cursor:pointer; }
+    .custom-mode-options button[aria-pressed="true"] { color:#fff; background:#0f766e; }
+    .custom-mode-options button:disabled { cursor:default; opacity:.6; }
   </style>
 </head>
 <body>

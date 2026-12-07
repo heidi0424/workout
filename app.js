@@ -240,6 +240,15 @@
             }
           }
         }
+        if (rowType === "custom") {
+          const match = item.cues.match(/\n?\[custom-modes:([^\]]+)\]$/);
+          if (match) {
+            try {
+              item.customModes = JSON.parse(decodeURIComponent(match[1]));
+              item.cues = item.cues.slice(0, match.index);
+            } catch { /* Keep unrecognized notes intact. */ }
+          }
+        }
         loaded.push(item);
       });
       return loaded;
@@ -331,6 +340,10 @@
         const copy = copies.get(item.date);
         const plan = rows[index].slice(0, 14).concat(Array(14).fill(""));
         plan[0] = copy.date;
+        if (item.rowType === "custom") {
+          plan[11] = item.cues;
+          if (item.basis === "時間 / 距離") plan[15] = item.unit;
+        }
         const isBlankCustom = item.rowType === "custom" && !String(item.name || "").trim();
         if (item.rowType === "sport" || item.rowType === "cardio" || isBlankCustom) plan[11] = "";
         if (isBlankCustom) {
@@ -707,6 +720,7 @@
           x.id !== currentItem.id &&
           x.date < currentItem.date &&
           String(x.name || "").trim() === targetName &&
+          (currentItem.rowType !== "custom" || customRecordMode(x) === customRecordMode(currentItem)) &&
           x.status === "✅ 已完成"
         )
         .sort((a, b) => b.date.localeCompare(a.date));
@@ -1028,6 +1042,31 @@
       list.inert = resting;
     }
 
+    function customRecordMode(item) {
+      if (item.basis !== "時間 / 距離") return "weight";
+      return item.unit === "M" ? "distance" : "time";
+    }
+
+    function setCustomRecordMode(item, mode) {
+      if (!["weight", "time", "distance"].includes(mode)) return;
+      const fields = ["basis", "unit", "baseKg", "addedWeight", "actualSets", "actualReps"];
+      const old = customRecordMode(item);
+      if (old === mode) return;
+      item.customModes ||= {};
+      item.customModes[old] = Object.fromEntries(fields.map(key => [key, item[key]]));
+      const defaults = { basis: mode === "weight" ? "總重 (含槓/機重)" : "時間 / 距離", unit: mode === "weight" ? "KG" : mode === "time" ? "SEC" : "M", baseKg: 0, addedWeight: "", actualSets: "", actualReps: "" };
+      const saved = item.customModes[mode] || defaults;
+      fields.forEach(key => { item[key] = saved[key] ?? defaults[key]; });
+    }
+
+    function customMeasurementSummary(item) {
+      const mode = customRecordMode(item);
+      const sets = Math.max(0, Number(item.actualSets) || 0);
+      const amount = Math.max(0, Number(item.actualReps) || 0);
+      const unit = mode === "time" ? "秒" : "公尺";
+      return `<span>${sets} 組 × ${amount} ${unit}</span><span>合計 ${Math.round(sets * amount * 100) / 100} ${unit}</span>`;
+    }
+
     function renderScheduleView() {
       renderDayStrip();
       renderDaySummary();
@@ -1173,8 +1212,10 @@
         customItems.forEach((it, idx) => {
           const isDone = it.status === "✅ 已完成";
           const m = calcStrengthMetrics(it);
+          const mode = customRecordMode(it);
+          const measured = mode !== "weight";
           const isBodyweight = it.basis === "自重 / 彈力帶";
-          const prevHtml = buildPrevRecordHtml(it, isDone);
+          const prevHtml = measured ? "" : buildPrevRecordHtml(it, isDone);
 
           html += `
             <div class="ex-card custom-card ${isDone ? "status-done" : it.status === "⏭️ 略過/調整" ? "status-skip" : ""}" data-id="${it.id}">
@@ -1192,12 +1233,16 @@
                   <button type="button" class="btn btn-outline btn-sm" data-action="clearCustom" ${isDone ? "disabled" : ""}>清空此格</button>
                 </div>
               </div>
+              <div class="custom-mode-options" role="group" aria-label="自訂加練記錄方式">
+                ${[["weight", "重量"], ["time", "計時（秒）"], ["distance", "距離（公尺）"]].map(([value, label]) => `<button type="button" data-action="customMode" data-mode="${value}" aria-pressed="${mode === value}" ${isDone ? "disabled" : ""}>${label}</button>`).join("")}
+              </div>
               ${prevHtml}
               <div class="field-group" style="margin-bottom:8px;">
                 <label>個人筆記 / 座椅設定</label>
                 <input type="text" class="ctrl-input" data-field="cues" value="${escapeHtml(it.cues)}" placeholder="選填：椅墊高度、發力感受或替代原因" ${isDone ? "disabled" : ""} />
               </div>
               <div class="input-grid">
+                ${!measured ? `
                 <div class="field-group">
                   <label>計量基準</label>
                   <select class="ctrl-select" data-field="basis" ${isDone ? "disabled" : ""}>
@@ -1218,18 +1263,18 @@
                     <button type="button" class="unit-btn ${it.unit === "LB" ? "lb" : ""}" data-action="toggleUnit" ${isBodyweight || isDone ? "disabled" : ""}>${it.unit}</button>
                   </div>
                 </div>
+                ` : ""}
                 <div class="field-group">
                   <label>實際組數</label>
                   <input type="number" step="1" min="0" class="ctrl-input" data-field="actualSets" value="${it.actualSets}" placeholder="3" ${isDone ? "disabled" : ""} />
                 </div>
                 <div class="field-group">
-                  <label>實際次數 (單組)</label>
-                  <input type="number" step="1" min="0" class="ctrl-input" data-field="actualReps" value="${it.actualReps}" placeholder="12" ${isDone ? "disabled" : ""} />
+                  <label>${mode === "time" ? "每組時間（秒）" : mode === "distance" ? "每組距離（公尺）" : "實際次數 (單組)"}</label>
+                  <input type="number" step="${measured ? "0.1" : "1"}" min="0" class="ctrl-input" data-field="actualReps" value="${it.actualReps}" placeholder="${mode === "time" ? "例：30" : mode === "distance" ? "例：250" : "12"}" ${isDone ? "disabled" : ""} />
                 </div>
               </div>
               <div class="calc-strip">
-                <span>單組有效總重：${m.effectiveKg} kg</span>
-                <span>總訓練容量 Volume：${m.volumeKg.toLocaleString()} kg</span>
+                ${measured ? customMeasurementSummary(it) : `<span>單組有效總重：${m.effectiveKg} kg</span><span>總訓練容量 Volume：${m.volumeKg.toLocaleString()} kg</span>`}
               </div>
             </div>
           `;
@@ -1313,6 +1358,18 @@
 
     function bindScheduleEvents() {
       const container = document.getElementById("scheduleContainer");
+
+      container.querySelectorAll('[data-action="customMode"]').forEach(button => {
+        button.addEventListener("click", () => {
+          const item = items.find(it => it.id === button.closest(".ex-card").dataset.id);
+          if (!item || item.status === "✅ 已完成") return;
+          const previous = build28ColRows([item])[1];
+          setCustomRecordMode(item, button.dataset.mode);
+          queueWorkoutEdit(item, previous);
+          saveState();
+          renderScheduleView();
+        });
+      });
 
       container.querySelectorAll("[data-field]").forEach(el => {
         const handler = (e) => {
@@ -1404,6 +1461,7 @@
           const previousRow = build28ColRows([item])[1];
           item.name = "";
           item.cues = "";
+          delete item.customModes;
           item.basis = "總重 (含槓/機重)";
           item.baseKg = 0;
           item.addedWeight = "";
@@ -1466,6 +1524,9 @@
         if (strip) {
           strip.innerHTML = `<span>${minVal} 分｜均心率 ${hrVal || "-"} bpm｜${kcalVal || "-"} kcal</span><span>負荷 ${loadVal || "-"}｜有氧 ${aeroVal} / 無氧 ${anaeroVal}</span>`;
         }
+      } else if (item.rowType === "custom" && customRecordMode(item) !== "weight") {
+        const strip = card.querySelector(".calc-strip");
+        if (strip) strip.innerHTML = customMeasurementSummary(item);
       } else {
         const m = calcStrengthMetrics(item);
         const strip = card.querySelector(".calc-strip");
@@ -2074,6 +2135,9 @@ function doPost(e) {
       const rows = sourceItems.map(it => {
         const m = calcStrengthMetrics(it);
         const wSpd = calcWalkSpeed(it);
+        const notes = it.rowType === "custom" && it.customModes
+          ? `${it.cues || ""}\n[custom-modes:${encodeURIComponent(JSON.stringify(it.customModes))}]`
+          : it.cues;
         if (it.rowType === "sport" || it.rowType === "cardio") {
           const corosParts = [];
           if (it.sportAvgHr) corosParts.push(`均心率 ${it.sportAvgHr} bpm`);
@@ -2096,7 +2160,7 @@ function doPost(e) {
         return [
           it.date, it.weekday, it.module, it.phase, it.name, it.basis,
           it.baseKg, it.targetSets, it.targetReps, it.rest, it.rpe,
-          it.cues, it.muscles, it.video, it.addedWeight, it.unit,
+          notes, it.muscles, it.video, it.addedWeight, it.unit,
           it.actualSets, it.actualReps, m.effectiveKg, m.volumeKg,
           it.walkKm, it.walkMin, wSpd,
           it.cardioKm, it.cardioMin, it.cardioSpeed, it.cardioIncline, it.status
