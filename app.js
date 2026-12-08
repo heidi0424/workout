@@ -826,7 +826,7 @@
               第 ${w.index + 1} 週（${w.label}）
             </button>
           `).join("")}
-          <button type="button" class="btn btn-outline btn-sm" id="${targetElId}_todayBtn">🎯 今日 (${todayStr.slice(5)})</button>
+          <button type="button" class="btn ${selectedDate === todayStr ? "btn-teal" : "btn-outline"} btn-sm" id="${targetElId}_todayBtn" aria-pressed="${selectedDate === todayStr}">🎯 今日 (${todayStr.slice(5)})</button>
           ${targetElId === "weekSwitcherBar" ? '<button type="button" class="btn btn-outline btn-sm" id="copyNextWeekBtn">複製到下週</button>' : ""}
         </div>
       `;
