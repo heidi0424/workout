@@ -1067,6 +1067,26 @@
       return `<span>${sets} 組 × ${amount} ${unit}</span><span>合計 ${Math.round(sets * amount * 100) / 100} ${unit}</span>`;
     }
 
+    function renderVideoLinks(value, label) {
+      const urls = new Map();
+      for (const line of String(value || "").split(/\r?\n/)) {
+        try {
+          const url = new URL(line.trim());
+          if (url.protocol === "https:" || url.protocol === "http:") urls.set(url.href, url.hostname);
+        } catch {
+          // Empty and invalid lines have no video link.
+        }
+      }
+
+      return Array.from(urls, ([href, hostname], index) => {
+        const site = hostname.replace(/^www\./, "");
+        const platform = site === "youtube.com" || site === "youtu.be" ? "YouTube"
+          : site === "instagram.com" ? "Instagram" : site;
+        const text = urls.size === 1 ? label : `${label} ${index + 1}（${platform}）`;
+        return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="yt-btn">▶ ${escapeHtml(text)}</a>`;
+      }).join(" ");
+    }
+
     function renderScheduleView() {
       renderDayStrip();
       renderDaySummary();
@@ -1096,9 +1116,7 @@
           const m = calcStrengthMetrics(it);
           const isBodyweight = it.basis === "自重 / 彈力帶" || it.basis === "時間 / 距離";
           const measurement = strengthMeasurement(it);
-          const ytHtml = it.video
-            ? `<a href="${it.video}" target="_blank" rel="noopener noreferrer" class="yt-btn">▶ 觀看動作示範短片</a>`
-            : "";
+          const videoLinks = renderVideoLinks(it.video, "觀看動作示範短片");
           const prevHtml = buildPrevRecordHtml(it, isDone);
 
           html += `
@@ -1123,7 +1141,7 @@
               <div class="cue-box">
                 <div><strong>力學與操作要點：</strong>${it.cues}</div>
                 <div style="margin-top:4px;"><strong>目標部位：</strong>${it.muscles}</div>
-                ${ytHtml}
+                ${videoLinks}
               </div>
               <div class="input-grid">
                 <div class="field-group">
@@ -1242,9 +1260,7 @@
 
         sportItems.forEach(it => {
           const isDone = it.status === "✅ 已完成";
-          const ytHtml = it.video
-            ? `<a href="${it.video}" target="_blank" rel="noopener noreferrer" class="yt-btn">▶ 觀看動作與熱身參考</a>`
-            : "";
+          const videoLinks = renderVideoLinks(it.video, "觀看動作與熱身參考");
 
           html += `
             <div class="ex-card sport-card ${isDone ? "status-done" : it.status === "⏭️ 略過/調整" ? "status-skip" : ""}" data-id="${it.id}">
@@ -1262,7 +1278,7 @@
               <div class="cue-box">
                 <div><strong>紀錄方式：</strong>${it.cues}</div>
                 <div style="margin-top:4px;"><strong>訓練效益：</strong>${it.muscles}</div>
-                ${ytHtml}
+                ${videoLinks}
               </div>
               ${buildCorosFieldsHtml(it, isDone, "sport-calc")}
             </div>
