@@ -747,7 +747,7 @@
       dayItems.forEach(it => {
         const isBlankCustom = it.rowType === "custom" && String(it.name || "").trim() === "";
         const isNoCardio = it.rowType === "cardio" && it.status === "➖ 今日無有氧";
-        if (!isBlankCustom && !isNoCardio) {
+        if (!isBlankCustom && !isNoCardio && it.rowType !== "walk") {
           validCount++;
           if (it.status === "✅ 已完成") doneCount++;
         }
@@ -1087,54 +1087,9 @@
 
       let html = "";
 
-      // 1. 日常步行（NEAT）
-      if (walkItems.length > 0) {
-        html += `<div class="section-hdr walk-hdr"><span>🚶 1. 日常步行（NEAT）</span><span>獨立累計・不混入重訓</span></div>`;
-        walkItems.forEach(it => {
-          const isDone = it.status === "✅ 已完成";
-          const speed = calcWalkSpeed(it);
-          const speedWarn = walkSpeedWarning(it, speed);
-          html += `
-            <div class="ex-card walk-card ${isDone ? "status-done" : it.status === "⏭️ 略過/調整" ? "status-skip" : ""}" data-id="${it.id}">
-              <div class="card-top-row">
-                <div>
-                  <span class="phase-badge walk">${it.phase}</span>${isDone ? '<span class="lock-badge">🔒 已鎖定</span>' : ""}
-                  <h3 class="ex-name">${it.name}</h3>
-                </div>
-                <select class="status-select ${statusClass(it.status)}" data-field="status">
-                  <option value="⬜ 待完成" ${it.status === "⬜ 待完成" ? "selected" : ""}>⬜ 待完成</option>
-                  <option value="✅ 已完成" ${it.status === "✅ 已完成" ? "selected" : ""}>✅ 已完成</option>
-                  <option value="⏭️ 略過/調整" ${it.status === "⏭️ 略過/調整" ? "selected" : ""}>⏭️ 略過/調整</option>
-                </select>
-              </div>
-              <div class="meta-chips">
-                <span class="meta-chip">目標：${it.targetReps}</span>
-                <span class="meta-chip">建議：${it.rpe}</span>
-              </div>
-              <div class="cue-box">${it.cues}</div>
-              <div class="input-grid">
-                <div class="field-group">
-                  <label>散步距離 (km)</label>
-                  <input type="number" step="0.01" min="0" class="ctrl-input" data-field="walkKm" value="${it.walkKm}" placeholder="例：3.2" ${isDone ? "disabled" : ""} />
-                </div>
-                <div class="field-group">
-                  <label>散步時長 (分鐘)</label>
-                  <input type="number" step="1" min="0" class="ctrl-input" data-field="walkMin" value="${it.walkMin}" placeholder="例：40" ${isDone ? "disabled" : ""} />
-                </div>
-              </div>
-              <div class="calc-strip walk-calc">
-                <span>自動換算平均時速</span>
-                <span>${speed} km/h</span>
-              </div>
-              <div class="warn-banner" data-walk-warning ${speedWarn ? "" : "hidden"}>${speedWarn}</div>
-            </div>
-          `;
-        });
-      }
-
-      // 2. 重訓課表（含熱身與自訂替代動作，全部直接展開）
+      // 重訓課表（含熱身與自訂替代動作，全部直接展開）
       if (strengthItems.length > 0 || customItems.length > 0) {
-        html += `<div class="section-hdr strength-hdr"><span>🏋️ 2. 重訓課表（含熱身與自訂替代動作）</span><span>自動對照上次紀錄</span></div>`;
+        html += `<div class="section-hdr strength-hdr"><span>🏋️ 重訓課表（含熱身與自訂替代動作）</span><span>自動對照上次紀錄</span></div>`;
 
         strengthItems.forEach(it => {
           const isDone = it.status === "✅ 已完成";
@@ -1281,9 +1236,9 @@
         });
       }
 
-      // 3. 有氧活動與專項運動（全部直接展開，統一 COROS 數據模式）
+      // 有氧活動與專項運動（全部直接展開，統一 COROS 數據模式）
       if (sportItems.length > 0 || cardioItems.length > 0) {
-        html += `<div class="section-hdr cardio-hdr"><span>⌚ 3. 有氧活動與專項運動（COROS 數據）</span><span>未做不扣分・填完再選已完成</span></div>`;
+        html += `<div class="section-hdr cardio-hdr"><span>⌚ 有氧活動與專項運動（COROS 數據）</span><span>未做不扣分・填完再選已完成</span></div>`;
 
         sportItems.forEach(it => {
           const isDone = it.status === "✅ 已完成";
@@ -1347,6 +1302,51 @@
                 <div><strong>紀錄方式：</strong>${it.cues || "均心率 -- bpm / 卡路里 -- kcal / 訓練負荷 -- / 有氧效果 -- / 無氧效果 --"}</div>
               </div>
               ${buildCorosFieldsHtml(it, isDone, "cardio-calc")}
+            </div>
+          `;
+        });
+      }
+
+      // 日常步行（NEAT，選填）
+      if (walkItems.length > 0) {
+        html += `<div class="section-hdr walk-hdr"><span>🚶 日常步行（NEAT）</span><span>選填・有走再記錄</span></div>`;
+        walkItems.forEach(it => {
+          const isDone = it.status === "✅ 已完成";
+          const speed = calcWalkSpeed(it);
+          const speedWarn = walkSpeedWarning(it, speed);
+          html += `
+            <div class="ex-card walk-card ${isDone ? "status-done" : it.status === "⏭️ 略過/調整" ? "status-skip" : ""}" data-id="${it.id}">
+              <div class="card-top-row">
+                <div>
+                  <span class="phase-badge walk">${it.phase}</span>${isDone ? '<span class="lock-badge">🔒 已鎖定</span>' : ""}
+                  <h3 class="ex-name">${it.name}</h3>
+                </div>
+                <select class="status-select ${statusClass(it.status)}" data-field="status">
+                  <option value="⬜ 待完成" ${it.status === "⬜ 待完成" ? "selected" : ""}>⬜ 待完成</option>
+                  <option value="✅ 已完成" ${it.status === "✅ 已完成" ? "selected" : ""}>✅ 已完成</option>
+                  <option value="⏭️ 略過/調整" ${it.status === "⏭️ 略過/調整" ? "selected" : ""}>⏭️ 略過/調整</option>
+                </select>
+              </div>
+              <div class="meta-chips">
+                <span class="meta-chip">目標：${it.targetReps}</span>
+                <span class="meta-chip">建議：${it.rpe}</span>
+              </div>
+              <div class="cue-box">${it.cues}</div>
+              <div class="input-grid">
+                <div class="field-group">
+                  <label>散步距離 (km)</label>
+                  <input type="number" step="0.01" min="0" class="ctrl-input" data-field="walkKm" value="${it.walkKm}" placeholder="例：3.2" ${isDone ? "disabled" : ""} />
+                </div>
+                <div class="field-group">
+                  <label>散步時長 (分鐘)</label>
+                  <input type="number" step="1" min="0" class="ctrl-input" data-field="walkMin" value="${it.walkMin}" placeholder="例：40" ${isDone ? "disabled" : ""} />
+                </div>
+              </div>
+              <div class="calc-strip walk-calc">
+                <span>自動換算平均時速</span>
+                <span>${speed} km/h</span>
+              </div>
+              <div class="warn-banner" data-walk-warning ${speedWarn ? "" : "hidden"}>${speedWarn}</div>
             </div>
           `;
         });
